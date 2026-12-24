@@ -1,108 +1,51 @@
-# Personal AI Portfolio Manager
+# Cypher
 
-**Your Intelligent AI-Powered Wealth Advisor**
+Keep track of shares, funds, crypto, foreign currency and savings goals in one place. Everything stays in your browser: there is no account and no server.
 
-Track, analyze, and grow your investments smarter. Not just another portfolio tracker — a full decision engine that thinks like a financial advisor.
+![The overview page](./public/dashboard.png)
 
-![Dashboard Preview]((./public/dashboard.png)) 
+## What it does
 
-## ✨ Features
+- **Overview**: what everything is worth, the gain or loss since you bought, and the few things that need a look.
+- **Holdings**: add, remove and sort holdings, record what you bought or sold, and download a CSV. Nothing is sent to a broker.
+- **Checks**: eight yes-or-no checks, each with its limit shown, and your mix next to a careful, balanced or growth target.
+- **Goals**: whether each goal is on pace, what it would take each month, and a chart with growth 3 points lower and higher.
+- **Ask**: a few common questions, answered from your own numbers by fixed rules. It does not use an AI model.
 
-### Core Features
-- **Multi-Asset Tracking**
-  - Indian Stocks (NSE/BSE)
-  - Cryptocurrency (Binance, CoinGecko, etc.)
-  - Mutual Funds & ETFs
-  - Real-time portfolio valuation
-  - Absolute & Percentage P&L tracking
+The app opens with an example portfolio. Its purchases are made up, and the page says so.
 
-- **🤖 AI Advisor (Main USP)**
-  - Risk analysis & portfolio health scoring (e.g., 7.8/10)
-  - Intelligent Buy/Sell/Hold recommendations
-  - Detects overexposure to single stocks or sectors
-  - Sector imbalance alerts
+The checks are common rules of thumb, not financial advice.
 
-- **🎯 Goal-Based Investing**
-  - Set financial goals (₹1 Cr corpus, house down payment, retirement)
-  - Auto-calculated required SIP & ideal asset allocation
+## Prices
 
-- **🚨 Smart Alerts**
-  - Portfolio drop alerts
-  - Rebalancing suggestions
-  - Sector overweight warnings
+Fetched once a minute from free public sources. If one does not answer, the last price stays and the page counts it as not live.
 
-- **📊 Beautiful Dashboard**
-  - Net Worth overview
-  - Daily P&L
-  - Asset allocation pie chart
-  - Performance comparison vs Nifty 50
+| Kind | Source |
+| --- | --- |
+| Indian shares and ETFs | Yahoo Finance, through the development server |
+| Crypto | CoinGecko |
+| Mutual funds | MFAPI, one price a day |
+| Foreign currency | ExchangeRate-API, one rate a day |
 
-### Upcoming Features
-- What-If investment simulator
-- One-click portfolio rebalancing
-- Social investing (copy top portfolios)
-- Voice AI assistant
+Yahoo does not answer browsers directly, so live share prices need `npm run dev`. A built copy needs a small proxy of its own, or an Alpha Vantage key in `.env` (see `.env.example`). A key used this way is visible to anyone who opens the site, so use a free one.
 
-## 🛠️ Tech Stack
-
-- **Frontend**: React Native (Mobile App)
-- **Backend**: FastAPI (Python)
-- **Database**: PostgreSQL + Redis (for real-time caching)
-- **AI/ML**: Rule-based engine (Phase 1) → LLM + PyTorch/TensorFlow (later)
-- **Data Sources**: Yahoo Finance, Alpha Vantage, Zerodha Kite API (OAuth)
-- **Real-time**: WebSockets
-
-## 🔐 Security
-
-- JWT Authentication
-- End-to-end encryption for sensitive data
-- OAuth-only broker integrations (never store passwords)
-- Secure API practices
-
-## 💰 Monetization (Planned)
-
-- Freemium model
-- Premium AI insights & advanced features (₹199–₹499/month)
-- Broker affiliate partnerships
-
-## 📋 MVP Roadmap
-
-### Phase 1 (Done / In Progress)
-- User authentication
-- Manual portfolio entry (stocks, crypto, MFs)
-- Basic portfolio dashboard + charts
-
-### Phase 2
-- Live price integration via APIs
-- Smart notifications & alerts
-
-### Phase 3
-- Rule-based AI advisor (Buy/Sell/Hold + risk analysis)
-
-### Phase 4+
-- Advanced AI with LLMs
-- Goal-based planning
-- What-If simulator
-- Rebalancing engine
-
-## 🚀 Getting Started
-
-### Prerequisites
-- Python 3.11+
-- Node.js / React Native environment
-- PostgreSQL & Redis
-
-### Installation
+## Run it
 
 ```bash
-# Clone the repository
-git clone (https://github.com/Akshay82480sharma/Cypher-Portfolio-AI.git)
-
-# Backend setup
-cd backend
-pip install -r requirements.txt
-cp .env.example .env
-
-# Frontend setup
-cd ../frontend
 npm install
+npm run dev     # http://localhost:5173
+npm test        # the sums, checks, goals and answers
+npm run build
+```
+
+## Where things are
+
+```
+src/lib/        sums, checks, goals, prices, answers and saved data
+src/pages/      one file for each of the five pages
+src/components/ shared parts
+src/store.jsx   the current portfolio
+tests/          Node's own test runner
+```
+
+Built with React, Vite, Recharts and Lucide.

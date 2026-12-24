@@ -1,265 +1,140 @@
-import { useState, useMemo } from 'react';
-import { usePortfolio } from '../context/PortfolioContext';
-import { analyzeGoal } from '../services/goalCalculator';
-import { formatCurrency, formatCompactCurrency, formatPercent } from '../utils/formatters';
-import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
-import Modal from '../components/ui/Modal';
-import { Target, Plus, Clock, TrendingUp, AlertCircle, Trash2 } from 'lucide-react';
-import './Goals.css';
+import { useState } from 'react';
+import { Plus } from 'lucide-react';
+import { Area, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Dialog, Field, MoneyField } from '../components/ui.jsx';
+import { monthYear, percent, rupees, short } from '../lib/format.js';
+import { checkGoal, grow } from '../lib/goals.js';
+import { useStore } from '../store.jsx';
 
-const GOAL_ICONS = ['🏖️', '🏠', '🛡️', '✈️', '🎓', '🚗', '💍', '🏥', '📱', '💰'];
+const SWING = 3;
 
-export default function Goals() {
-  const { state, dispatch } = usePortfolio();
-  const [showAddModal, setShowAddModal] = useState(false);
-  const [selectedGoal, setSelectedGoal] = useState(null);
-  const [formData, setFormData] = useState({
-    name: '', icon: '🎯', targetAmount: '', currentAmount: '',
-    monthlyContribution: '', targetDate: '', expectedReturn: '12', priority: 'medium',
-  });
-
-  const goalAnalysis = useMemo(() => {
-    return state.goals.map(goal => ({ ...goal, analysis: analyzeGoal(goal) }));
-  }, [state.goals]);
-
-  const handleAddGoal = () => {
-    if (!formData.name || !formData.targetAmount || !formData.targetDate) return;
-    dispatch({
-      type: 'ADD_GOAL',
-      payload: {
-        name: formData.name,
-        icon: formData.icon,
-        targetAmount: parseFloat(formData.targetAmount),
-        currentAmount: parseFloat(formData.currentAmount) || 0,
-        monthlyContribution: parseFloat(formData.monthlyContribution) || 0,
-        targetDate: formData.targetDate,
-        expectedReturn: parseFloat(formData.expectedReturn),
-        priority: formData.priority,
-      },
-    });
-    setShowAddModal(false);
-    setFormData({ name: '', icon: '🎯', targetAmount: '', currentAmount: '', monthlyContribution: '', targetDate: '', expectedReturn: '12', priority: 'medium' });
-  };
-
-  const CustomTooltip = ({ active, payload }) => {
-    if (!active || !payload?.length) return null;
-    return (
-      <div className="chart-tooltip">
-        <div className="chart-tooltip-row">
-          <span style={{ color: '#3b82f6' }}>●</span>
-          <span>Projected: {formatCurrency(payload[0]?.value)}</span>
-        </div>
-        {payload[1] && (
-          <div className="chart-tooltip-row">
-            <span style={{ color: '#64748b' }}>●</span>
-            <span>Invested: {formatCurrency(payload[1]?.value)}</span>
-          </div>
-        )}
-      </div>
-    );
-  };
-
+export function Goals() {
+  const { goals, change } = useStore();
+  const [picked, setPicked] = useState(null);
+  const [adding, setAdding] = useState(false);
+  const goal = goals.find((g) => g.id === picked) ?? goals[0];
   return (
-    <div className="page-container goals-page">
-      <div className="page-header">
-        <div className="flex items-center justify-between">
-          <div>
-            <h1>Goals</h1>
-            <p>Track your financial milestones</p>
-          </div>
-          <button className="btn btn-primary" onClick={() => setShowAddModal(true)} id="add-goal-btn">
-            <Plus size={18} /> New Goal
-          </button>
-        </div>
+    <>
+      <div className="head">
+        <h1>Your goals</h1>
+        <button type="button" className="btn main" onClick={() => setAdding(true)}><Plus size={18} aria-hidden="true" />New goal</button>
       </div>
-
-      {/* Goal Cards Grid */}
-      <div className="goals-grid">
-        {goalAnalysis.map((goal, idx) => {
-          const a = goal.analysis;
-          return (
-            <div
-              key={goal.id}
-              className={`glass-card no-hover goal-card animate-fade-in-up stagger-${idx + 1}`}
-              onClick={() => setSelectedGoal(goal)}
-            >
-              <div className="goal-card-header">
-                <div className="goal-icon">{goal.icon}</div>
-                <div className="goal-meta">
-                  <h3 className="goal-name">{goal.name}</h3>
-                  <span className={`badge badge-${goal.priority === 'high' ? 'critical' : goal.priority === 'medium' ? 'warning' : 'info'}`}>
-                    {goal.priority}
-                  </span>
-                </div>
-                <button className="btn btn-ghost btn-sm" onClick={(e) => { e.stopPropagation(); dispatch({ type: 'REMOVE_GOAL', payload: goal.id }); }}>
-                  <Trash2 size={14} />
-                </button>
-              </div>
-
-              {/* Progress Ring */}
-              <div className="goal-progress-container">
-                <svg viewBox="0 0 100 100" className="goal-progress-svg">
-                  <circle cx="50" cy="50" r="40" fill="none" stroke="rgba(148,163,184,0.1)" strokeWidth="6" />
-                  <circle
-                    cx="50" cy="50" r="40" fill="none"
-                    stroke={a.isOnTrack ? '#10b981' : '#f59e0b'}
-                    strokeWidth="6"
-                    strokeDasharray={`${a.progress * 2.51} 251.2`}
-                    strokeLinecap="round"
-                    transform="rotate(-90 50 50)"
-                    style={{ transition: 'stroke-dasharray 1s ease-out' }}
-                  />
-                </svg>
-                <div className="goal-progress-text">
-                  <span className="goal-progress-pct">{Math.round(a.progress)}%</span>
-                </div>
-              </div>
-
-              <div className="goal-amounts">
-                <div className="goal-amount-row">
-                  <span className="goal-amount-label">Current</span>
-                  <span className="goal-amount-value">{formatCompactCurrency(goal.currentAmount)}</span>
-                </div>
-                <div className="goal-amount-row">
-                  <span className="goal-amount-label">Target</span>
-                  <span className="goal-amount-value">{formatCompactCurrency(goal.targetAmount)}</span>
-                </div>
-              </div>
-
-              <div className="goal-stats">
-                <div className="goal-stat">
-                  <Clock size={12} />
-                  <span>{a.yearsRemaining} yrs left</span>
-                </div>
-                <div className="goal-stat">
-                  <TrendingUp size={12} />
-                  <span>SIP: {formatCurrency(a.requiredSIP, 0)}/mo</span>
-                </div>
-              </div>
-
-              <div className={`goal-status ${a.isOnTrack ? 'on-track' : 'off-track'}`}>
-                {a.isOnTrack ? '✅ On Track' : '⚠️ Needs attention'}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
-      {/* Goal Detail Modal */}
-      {selectedGoal && (
-        <Modal isOpen={!!selectedGoal} onClose={() => setSelectedGoal(null)} title={`${selectedGoal.icon} ${selectedGoal.name}`} size="lg">
-          <div className="goal-detail">
-            <div className="goal-detail-grid">
-              <div className="goal-detail-stat">
-                <span className="goal-detail-label">Target Amount</span>
-                <span className="goal-detail-value">{formatCurrency(selectedGoal.targetAmount)}</span>
-              </div>
-              <div className="goal-detail-stat">
-                <span className="goal-detail-label">Current Amount</span>
-                <span className="goal-detail-value">{formatCurrency(selectedGoal.currentAmount)}</span>
-              </div>
-              <div className="goal-detail-stat">
-                <span className="goal-detail-label">Monthly SIP (Current)</span>
-                <span className="goal-detail-value">{formatCurrency(selectedGoal.monthlyContribution)}</span>
-              </div>
-              <div className="goal-detail-stat">
-                <span className="goal-detail-label">Required SIP</span>
-                <span className="goal-detail-value" style={{ color: selectedGoal.analysis.isOnTrack ? 'var(--gain)' : 'var(--warning)' }}>
-                  {formatCurrency(selectedGoal.analysis.requiredSIP)}
-                </span>
-              </div>
-              <div className="goal-detail-stat">
-                <span className="goal-detail-label">Projected Total</span>
-                <span className="goal-detail-value">{formatCompactCurrency(selectedGoal.analysis.projectedTotal)}</span>
-              </div>
-              <div className="goal-detail-stat">
-                <span className="goal-detail-label">{selectedGoal.analysis.surplus >= 0 ? 'Surplus' : 'Shortfall'}</span>
-                <span className="goal-detail-value" style={{ color: selectedGoal.analysis.surplus >= 0 ? 'var(--gain)' : 'var(--loss)' }}>
-                  {formatCompactCurrency(Math.abs(selectedGoal.analysis.surplus))}
-                </span>
-              </div>
-            </div>
-
-            <div className="goal-chart-container">
-              <h4 className="card-title" style={{ marginBottom: 'var(--space-4)' }}>Projected Growth</h4>
-              <ResponsiveContainer width="100%" height={250}>
-                <AreaChart data={selectedGoal.analysis.projectionData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.06)" />
-                  <XAxis dataKey="year" tick={{ fill: '#64748b', fontSize: 11 }} tickFormatter={(v) => `${v}y`} />
-                  <YAxis tick={{ fill: '#64748b', fontSize: 11 }} tickFormatter={(v) => formatCompactCurrency(v)} width={70} />
-                  <Tooltip content={<CustomTooltip />} />
-                  <Area type="monotone" dataKey="value" stroke="#3b82f6" strokeWidth={2} fill="rgba(59,130,246,0.1)" />
-                  <Area type="monotone" dataKey="invested" stroke="#64748b" strokeWidth={1.5} fill="rgba(148,163,184,0.05)" strokeDasharray="5 5" />
-                </AreaChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
-        </Modal>
-      )}
-
-      {/* Add Goal Modal */}
-      <Modal isOpen={showAddModal} onClose={() => setShowAddModal(false)} title="Create New Goal" size="md">
-        <div className="form-group">
-          <label className="form-label">Goal Name</label>
-          <input type="text" className="form-input" placeholder="e.g., Retirement Fund" value={formData.name}
-            onChange={(e) => setFormData(p => ({ ...p, name: e.target.value }))} id="goal-name-input" />
-        </div>
-        <div className="form-group">
-          <label className="form-label">Icon</label>
-          <div className="icon-picker">
-            {GOAL_ICONS.map(icon => (
-              <button key={icon} className={`icon-btn ${formData.icon === icon ? 'active' : ''}`}
-                onClick={() => setFormData(p => ({ ...p, icon }))}>{icon}</button>
+      {!goal && <div className="panel soft">No goals yet. Add one to see what it takes each month.</div>}
+      {goal && (
+        <div className="goals-grid">
+          <div className="goal-list">
+            {goals.map((g) => (
+              <button key={g.id} type="button" className="goal" data-goal={g.id} aria-pressed={g.id === goal.id} onClick={() => setPicked(g.id)}>
+                <span className="row"><b>{g.name}</b><span className={`tag ${g.onPace ? 'up' : 'down'}`}>{g.onPace ? 'On pace' : 'Behind'}</span></span>
+                <span className="track" aria-hidden="true" style={{ margin: 0 }}><i style={{ width: `${g.percent}%` }} /></span>
+                <span className="small soft num">{short(g.saved)} of {short(g.target)}, {monthYear(g.by)}</span>
+              </button>
             ))}
           </div>
+          <Detail key={goal.id} goal={goal} onSave={(next) => change((old) => ({ goals: old.goals.map((g) => (g.id === goal.id ? { ...g, ...next } : g)) }))} onRemove={() => change((old) => ({ goals: old.goals.filter((g) => g.id !== goal.id) }))} />
         </div>
-        <div className="form-row">
-          <div className="form-group">
-            <label className="form-label">Target Amount (₹)</label>
-            <input type="number" className="form-input" placeholder="e.g., 5000000" value={formData.targetAmount}
-              onChange={(e) => setFormData(p => ({ ...p, targetAmount: e.target.value }))} />
+      )}
+      {adding && <NewGoal onClose={() => setAdding(false)} onAdd={(g) => { change((old) => ({ goals: [...old.goals, g] })); setPicked(g.id); }} />}
+    </>
+  );
+}
+
+function Detail({ goal, onSave, onRemove }) {
+  const [monthly, setMonthly] = useState(goal.monthly);
+  const [growth, setGrowth] = useState(goal.growth);
+  const [removing, setRemoving] = useState(false);
+  const tried = checkGoal({ ...goal, monthly, growth });
+  const changed = monthly !== goal.monthly || growth !== goal.growth;
+  const low = grow(goal.saved, monthly, growth - SWING, tried.months);
+  const high = grow(goal.saved, monthly, growth + SWING, tried.months);
+  const step = Math.max(1, Math.round(tried.months / 48));
+  const data = tried.line.map((value, month) => ({ month, value, range: [low[month], high[month]] })).filter((d) => d.month % step === 0 || d.month === tried.months);
+  const most = Math.max(20000, Math.ceil((Math.max(goal.monthly, Number.isFinite(goal.needed) ? goal.needed : 0) * 2) / 10000) * 10000);
+  const yearly = tried.months > 30;
+  const ceiling = Math.max(high.at(-1), goal.target * 1.08);
+  const unit = [1, 2, 2.5, 5, 10].map((n) => n * 10 ** Math.floor(Math.log10(ceiling / 4))).find((n) => n >= ceiling / 4);
+  const every = yearly ? Math.max(1, Math.ceil(tried.months / 72)) * 12 : 6;
+
+  return (
+    <section className="panel" aria-labelledby="goal-name">
+      <h2 id="goal-name" className="soft" style={{ fontWeight: 500, fontSize: '1rem' }}>{goal.name}: {rupees(goal.target)} by {monthYear(goal.by)}</h2>
+      <p className="verdict" id="verdict" aria-live="polite">
+        {tried.months === 0 ? 'The date has passed. Set a new goal with a later one.'
+          : tried.onPace ? <>On pace. You would have about <span className="up num">{short(tried.end)}</span>.</>
+          : <>Short by about <span className="down num">{short(goal.target - tried.end)}</span>. It takes <span className="num">{rupees(Math.ceil(tried.needed / 100) * 100)}</span> a month.</>}
+      </p>
+      {tried.months > 0 && (
+        <>
+          <div className="chart" role="img" aria-label={`Savings growing from ${short(goal.saved)} to about ${short(tried.end)}, between ${short(low.at(-1))} and ${short(high.at(-1))} if growth is ${SWING} points lower or higher.`}>
+            <ResponsiveContainer width="100%" height="100%">
+              <ComposedChart data={data} margin={{ top: 14, right: 10, bottom: 0, left: 0 }}>
+                <CartesianGrid vertical={false} stroke="#2c3c60" />
+                <XAxis dataKey="month" type="number" domain={[0, tried.months]} ticks={Array.from({ length: Math.floor(tried.months / every) + 1 }, (_, i) => i * every)} tickFormatter={(m) => (m === 0 ? 'Now' : yearly ? `${m / 12} yr` : `${m} mo`)} tick={{ fill: '#a9b7d3', fontSize: 13 }} tickLine={false} axisLine={{ stroke: '#6d82ae' }} />
+                <YAxis width={82} tickFormatter={(v) => short(v)} tick={{ fill: '#a9b7d3', fontSize: 13 }} tickLine={false} axisLine={false} domain={[0, unit * Math.ceil(ceiling / unit)]} ticks={Array.from({ length: Math.ceil(ceiling / unit) + 1 }, (_, i) => i * unit)} />
+                <Tooltip content={<Tip />} cursor={{ stroke: '#6d82ae' }} />
+                <Area dataKey="range" stroke="none" fill="#7393d6" fillOpacity={0.22} isAnimationActive={false} activeDot={false} />
+                <Line dataKey="value" stroke="#9db7ee" strokeWidth={2.5} dot={false} isAnimationActive={false} />
+                <ReferenceLine y={goal.target} stroke="#f3bc4e" strokeWidth={2} label={{ value: `Goal ${short(goal.target)}`, position: 'insideTopLeft', fill: '#f3bc4e', fontSize: 14, dy: -20 }} />
+              </ComposedChart>
+            </ResponsiveContainer>
           </div>
-          <div className="form-group">
-            <label className="form-label">Current Savings (₹)</label>
-            <input type="number" className="form-input" placeholder="e.g., 100000" value={formData.currentAmount}
-              onChange={(e) => setFormData(p => ({ ...p, currentAmount: e.target.value }))} />
+          <p className="small soft" style={{ marginBottom: 18 }}>The shaded part is growth {SWING} points lower or higher. Growth is a guess, not a promise.</p>
+          <div className="form">
+            <Slide id="monthly" label="Each month" value={monthly} text={rupees(monthly)} min={0} max={most} step={500} onChange={setMonthly} />
+            <Slide id="growth" label="Growth a year" value={growth} text={percent(growth, 1)} min={0} max={18} step={0.5} onChange={setGrowth} />
           </div>
-        </div>
-        <div className="form-row">
-          <div className="form-group">
-            <label className="form-label">Monthly SIP (₹)</label>
-            <input type="number" className="form-input" placeholder="e.g., 25000" value={formData.monthlyContribution}
-              onChange={(e) => setFormData(p => ({ ...p, monthlyContribution: e.target.value }))} />
-          </div>
-          <div className="form-group">
-            <label className="form-label">Target Date</label>
-            <input type="date" className="form-input" value={formData.targetDate}
-              onChange={(e) => setFormData(p => ({ ...p, targetDate: e.target.value }))} />
-          </div>
-        </div>
-        <div className="form-row">
-          <div className="form-group">
-            <label className="form-label">Expected Return (%/year)</label>
-            <input type="number" className="form-input" value={formData.expectedReturn}
-              onChange={(e) => setFormData(p => ({ ...p, expectedReturn: e.target.value }))} />
-          </div>
-          <div className="form-group">
-            <label className="form-label">Priority</label>
-            <select className="form-select" value={formData.priority}
-              onChange={(e) => setFormData(p => ({ ...p, priority: e.target.value }))}>
-              <option value="high">High</option>
-              <option value="medium">Medium</option>
-              <option value="low">Low</option>
-            </select>
-          </div>
-        </div>
-        <div className="form-actions">
-          <button className="btn btn-secondary" onClick={() => setShowAddModal(false)}>Cancel</button>
-          <button className="btn btn-primary" onClick={handleAddGoal} disabled={!formData.name || !formData.targetAmount || !formData.targetDate}>
-            <Target size={16} /> Create Goal
-          </button>
-        </div>
-      </Modal>
+        </>
+      )}
+      <div className="actions">
+        {changed && <button type="button" className="btn main" onClick={() => onSave({ monthly, growth })}>Save this plan</button>}
+        {changed && <button type="button" className="btn" onClick={() => { setMonthly(goal.monthly); setGrowth(goal.growth); }}>Undo</button>}
+        {!changed && (removing ? <button type="button" className="btn danger" onClick={onRemove}>Yes, remove it</button> : <button type="button" className="btn" onClick={() => setRemoving(true)}>Remove goal</button>)}
+      </div>
+    </section>
+  );
+}
+
+const Slide = ({ id, label, text, onChange, ...input }) => (
+  <div className="slide">
+    <div><label htmlFor={id}>{label}</label><b className="num">{text}</b></div>
+    <input id={id} type="range" aria-valuetext={text} onChange={(e) => onChange(Number(e.target.value))} {...input} />
+  </div>
+);
+
+function Tip({ active, payload }) {
+  const d = active && payload?.[0]?.payload;
+  if (!d) return null;
+  return (
+    <div className="tip">
+      <b>{d.month < 12 ? `${d.month} months` : `${(d.month / 12).toFixed(1).replace('.0', '')} years`} from now</b>
+      <div className="num">About {short(d.value)}</div>
+      <div className="num soft">{short(d.range[0])} to {short(d.range[1])}</div>
     </div>
+  );
+}
+
+function NewGoal({ onClose, onAdd }) {
+  const [form, setForm] = useState({ name: '', target: '', saved: '0', monthly: '', by: '', growth: '9' });
+  const set = (key) => (e) => setForm({ ...form, [key]: e.target.value });
+  const next = new Date(Date.now() + 32 * 864e5).toISOString().slice(0, 7);
+  const submit = (event) => {
+    event.preventDefault();
+    const [y, m] = form.by.split('-').map(Number);
+    if (!y || !m || !(Number(form.target) > 0)) return;
+    onAdd({ id: crypto.randomUUID(), name: form.name.trim(), target: Number(form.target), saved: Number(form.saved) || 0, monthly: Number(form.monthly) || 0, by: new Date(y, m - 1, 1, 12).toISOString(), growth: Number(form.growth) });
+    onClose();
+  };
+  return (
+    <Dialog title="New goal" onClose={onClose}>
+      <form className="form" onSubmit={submit}>
+        <Field className="wide" label="What is it for?" required maxLength={40} value={form.name} onChange={set('name')} />
+        <MoneyField label="Amount needed (₹)" value={form.target} onChange={set('target')} />
+        <Field label="Needed by" type="month" required min={next} value={form.by} onChange={set('by')} />
+        <MoneyField label="Saved so far (₹)" value={form.saved} onChange={set('saved')} />
+        <MoneyField label="You add each month (₹)" value={form.monthly} onChange={set('monthly')} />
+        <MoneyField className="wide" label="Growth you expect, % a year" max="18" value={form.growth} onChange={set('growth')} />
+        <button type="submit" className="btn main wide">Add goal</button>
+      </form>
+    </Dialog>
   );
 }
